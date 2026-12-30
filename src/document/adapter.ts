@@ -100,7 +100,8 @@ export class DocumentSession {
     requireMatch(expected, this.#current.tree)
     if (!this.changed) return this.#original.slice()
 
-    const bytes = new TextEncoder().encode(this.#current.document.toString({ lineWidth: 0 }))
+    // Match the compact flow style of Ararat's workflows so an edit stays a small diff.
+    const bytes = new TextEncoder().encode(this.#current.document.toString({ lineWidth: 0, flowCollectionPadding: false }))
     const exported = parse(bytes)
     if (exported.reasons.length) throw new Error(exported.reasons.join(', '))
     requireMatch(expected, exported.tree)

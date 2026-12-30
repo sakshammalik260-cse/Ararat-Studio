@@ -1,4 +1,8 @@
-"""Local parser-only checks for generated files. No service is launched."""
+"""Local parser-only checks for exported files. No service is launched.
+
+Without an argument, generate the files through the TypeScript session. With a
+directory, check the files that the browser tests downloaded into it.
+"""
 
 from copy import deepcopy
 import json
@@ -6,6 +10,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 
 import yaml
@@ -32,9 +37,9 @@ def typed(value):
     return (type(value).__name__, value)
 
 
-def check_exports(directory):
+def check_exports(directory, browser=False):
     expected = {}
-    for name in (*VARIANTS, "settings", "optional"):
+    for name in (*VARIANTS, "optional") if browser else (*VARIANTS, "settings", "optional"):
         source = (FIXTURES / f"{name}.yaml").read_bytes()
         original = yaml.safe_load(source)
         expected[f"{name}.noop"] = original
@@ -44,6 +49,11 @@ def check_exports(directory):
                 changed = deepcopy(original)
                 changed["edges"][index][side] = members
                 expected[f"{name}.{operation}"] = changed
+    if browser:
+        canvas = deepcopy(expected["reference.noop"])
+        canvas["edges"][0].update(sources=[0, 1, 2], destinations=[4, 5, 3])
+        expected["reference.canvas"] = canvas
+        return compare(directory, expected)
     ids = yaml.safe_load((FIXTURES / "ids.yaml").read_bytes())
     ids["edges"][1] = {
         ("sources" if key == "source" else key): ([value] if key == "source" else value)
@@ -51,7 +61,10 @@ def check_exports(directory):
     }
     ids["edges"][0]["sources"].append("007")
     expected["ids.add"] = ids
+    return compare(directory, expected)
 
+
+def compare(directory, expected):
     for name, tree in expected.items():
         output = (directory / f"{name}.yaml").read_bytes()
         if name.endswith((".noop", ".reverted")):
@@ -61,8 +74,8 @@ def check_exports(directory):
     return expected
 
 
-def check_parser(directory, expected):
-    requests = [directory / f"{name}.yaml" for name in expected]
+def check_parser(directory, expected, exports):
+    requests = [exports / f"{name}.yaml" for name in expected]
     reference = (FIXTURES / "reference.yaml").read_text()
     invalid = {
         "invalid-id": (reference.replace("id: 0", "id: true", 1), "must be a numeric integer"),
@@ -126,5 +139,11 @@ if __name__ == "__main__":
     assert reference == (FIXTURES / "reference.yaml").read_bytes()
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        subprocess.run(["node", "tests/emit-exports.mjs", temp], cwd=ROOT, check=True, timeout=60)
-        check_parser(directory, check_exports(directory))
+        if len(sys.argv) > 1:
+            exports = Path(sys.argv[1]).resolve()
+            expected = check_exports(exports, browser=True)
+        else:
+            exports = directory
+            subprocess.run(["node", "tests/emit-exports.mjs", temp], cwd=ROOT, check=True, timeout=60)
+            expected = check_exports(exports)
+        check_parser(directory, expected, exports)

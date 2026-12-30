@@ -23,7 +23,7 @@ describe('U1 · import and identity', () => {
     const session = fromText(text('ids').replace('source: "007"', 'sources: ["007"]'))
     session.edit({ ...edits[0], edge: 'edge:9223372036854775807', service: 'node:7' })
     const output = new TextDecoder().decode(session.exportBytes())
-    expect(output).toContain('sources: [ 9007199254740993, "-9223372036854775808", "007" ]')
+    expect(output).toContain('sources: [9007199254740993, "-9223372036854775808", "007"]')
     expect(fromText(output).workflow.edges[0].sources.at(-1)).toBe('node:7')
   })
 

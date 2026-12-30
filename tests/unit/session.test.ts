@@ -95,6 +95,13 @@ describe('U5 · export and preservation', () => {
     }
   })
 
+  it('adds one line to the reference file when one source is added', () => {
+    const session = load()
+    session.edit(edits[0])
+    expect(new TextDecoder().decode(session.exportBytes()))
+      .toBe(text('reference').replace('      - 1\n', '      - 1\n      - 2\n'))
+  })
+
   it('preserves nested JSON types and authored defaults across consecutive edits', () => {
     const input = text('settings').replace('edges:', '  - {id: 5, name: Extra}\n  - {id: 6, name: Target}\nedges:')
       .replace('is_blocking: 0', 'is_blocking: 0, is_feedback: null')
